@@ -59,9 +59,7 @@
   }
 
   function connect(t, params) {
-    const token = window.TermApi.getToken();
-    if (!token) { setStatus(t.id, 'no token'); return; }
-    const ws = new WebSocket(`${proto()}://${location.host}/ws?token=${encodeURIComponent(token)}`);
+    const ws = new WebSocket(`${proto()}://${location.host}/ws`);
     t.ws = ws;
     t.term.clear();
     setStatus(t.id, 'connecting...');

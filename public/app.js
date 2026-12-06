@@ -3,45 +3,44 @@
 (function () {
   let initialized = false;
 
-  function ensureToken() {
-    let token = window.TermApi.getToken();
-    if (!token) {
-      token = prompt('Auth token (required to connect):');
-      if (!token) return false;
-      window.TermApi.setToken(token);
-    }
-    return true;
+  async function checkAuth() {
+    try { return await window.TermApi.me(); }
+    catch (_) { return null; }
   }
 
-  function init() {
+  async function init() {
     if (initialized) return;
     initialized = true;
 
+    const me = await checkAuth();
+    if (!me) { location.href = '/login.html'; return; }
+
+    const userEl = document.getElementById('currentUser');
+    if (userEl) userEl.textContent = me.username;
+
     window.TermHosts.init({
       onConnect: (host) => {
-        if (!ensureToken()) return;
         window.TermTabs.open({ hostId: host.id, name: host.name }, host.name);
       },
     });
 
     document.getElementById('adhocForm').addEventListener('submit', (ev) => {
       ev.preventDefault();
-      if (!ensureToken()) return;
       const host = document.getElementById('aHost').value.trim();
       const port = Number(document.getElementById('aPort').value) || 22;
-      const user = document.getElementById('aUser').value.trim();
-      const pass = document.getElementById('aPass').value;
-      if (!host || !user) return;
-      window.TermTabs.open({ host, port, username: user, password: pass }, `${user}@${host}`);
+      const username = document.getElementById('aUser').value.trim();
+      const password = document.getElementById('aPass').value;
+      if (!host || !username) return;
+      window.TermTabs.open({ host, port, username, password }, `${username}@${host}`);
     });
 
     document.getElementById('fontUp').addEventListener('click', () => window.TermTabs.adjustFont(1));
     document.getElementById('fontDown').addEventListener('click', () => window.TermTabs.adjustFont(-1));
     document.getElementById('fontReset').addEventListener('click', () => window.TermTabs.setFontSize(14));
 
-    document.getElementById('setTokenBtn').addEventListener('click', () => {
-      const token = prompt('Set auth token:', window.TermApi.getToken() || '');
-      if (token) window.TermApi.setToken(token);
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      try { await window.TermApi.logout(); } catch (_) { /* ignore */ }
+      location.href = '/login.html';
     });
   }
 

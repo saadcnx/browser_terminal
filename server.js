@@ -3,27 +3,64 @@
 const path = require('path');
 const http = require('http');
 const express = require('express');
+const cookieParser = require('cookie-parser');
+const rateLimit = require('express-rate-limit');
 
-let hostsRouter;
-let healthRouter;
-let ws;
-try {
-  hostsRouter = require('./routes/hosts');
-  healthRouter = require('./routes/health');
-  ws = require('./routes/ws');
-} catch (err) {
-  console.error('startup failed:', err.message);
+const { bootstrapAdmin } = require('./db');
+const { userFromRequest, requireAuth } = require('./middleware/auth');
+const authRouter = require('./routes/auth');
+const hostsRouter = require('./routes/hosts');
+const healthRouter = require('./routes/health');
+const ws = require('./routes/ws');
+
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET env var is required');
+  process.exit(1);
+}
+if (!process.env.MASTER_KEY) {
+  console.error('MASTER_KEY env var is required');
+  process.exit(1);
+}
+
+try { bootstrapAdmin(); }
+catch (err) {
+  console.error('bootstrap failed:', err.message);
   process.exit(1);
 }
 
 const PORT = Number(process.env.PORT) || 3000;
+const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(cookieParser());
 
-app.use('/api/hosts', hostsRouter);
-app.use('/api/health', healthRouter);
+const loginLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'too_many_attempts' },
+});
+
+app.post('/api/auth/login', loginLimiter);
+app.use('/api/auth', authRouter);
+
+app.get('/api/health/live', (req, res) => {
+  res.json({ status: 'ok', uptime_s: Math.floor(process.uptime()) });
+});
+
+app.use('/api/hosts', requireAuth, hostsRouter);
+app.use('/api/health', requireAuth, healthRouter);
+
+app.get('/', (req, res, next) => {
+  const user = userFromRequest(req);
+  if (!user) return res.redirect('/login.html');
+  next();
+});
+
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.use((err, req, res, next) => {
   if (err && err.type === 'entity.parse.failed') {
@@ -37,8 +74,7 @@ const server = http.createServer(app);
 const sessionCount = ws.attach(server);
 app.locals.sessionCount = sessionCount;
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`web-terminal (phase 2) -> http://0.0.0.0:${PORT}`);
-  console.log(`AUTH_TOKEN=${process.env.AUTH_TOKEN || 'change-me-please'}`);
-  console.log(`MASTER_KEY=${process.env.MASTER_KEY ? 'set' : 'MISSING — set it before use'}`);
+server.listen(PORT, BIND_HOST, () => {
+  console.log(`web-terminal (phase 3) -> http://${BIND_HOST}:${PORT}`);
+  console.log(`env=${process.env.NODE_ENV || 'development'} hostKeyPolicy=${process.env.SSH_HOST_KEY_POLICY || 'tofu'}`);
 });

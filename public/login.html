@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login — Web Terminal</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="login-body">
+  <form id="loginForm" class="login-card">
+    <h1>Web Terminal</h1>
+    <label>Username
+      <input id="username" autocomplete="username" required>
+    </label>
+    <label>Password
+      <input id="password" type="password" autocomplete="current-password" required>
+    </label>
+    <label id="totpWrap" class="hidden">TOTP code
+      <input id="totp" inputmode="numeric" autocomplete="one-time-code">
+    </label>
+    <button type="submit" class="primary">Sign in</button>
+    <div id="error" class="login-error"></div>
+  </form>
+
+  <script src="/storage.js"></script>
+  <script src="/api.js"></script>
+  <script src="/login.js"></script>
+</body>
+</html>

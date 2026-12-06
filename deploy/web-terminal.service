@@ -1,0 +1,22 @@
+[Unit]
+Description=Web Terminal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=webterm
+Group=webterm
+WorkingDirectory=/opt/web-terminal
+EnvironmentFile=/etc/web-terminal/env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/web-terminal/data
+
+[Install]
+WantedBy=multi-user.target
