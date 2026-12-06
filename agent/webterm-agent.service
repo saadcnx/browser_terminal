@@ -1,0 +1,14 @@
+[Unit]
+Description=WebTerm Local Agent
+After=network.target
+
+[Service]
+Type=simple
+# Adjust WorkingDirectory and ExecStart to match your install path
+WorkingDirectory=%h/browser_terminal/agent
+ExecStart=/usr/bin/node agent.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

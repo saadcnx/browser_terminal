@@ -6,6 +6,7 @@ const { WebSocketServer } = require('ws');
 const { Client } = require('ssh2');
 
 const CONFIG_PATH = path.join(__dirname, 'config.json');
+const KNOWN_HOSTS_PATH = path.join(__dirname, 'known_hosts.json');
 const DEFAULT_TERM = 'xterm-256color';
 const DEFAULT_COLS = 120;
 const DEFAULT_ROWS = 30;
@@ -43,6 +44,16 @@ function loadConfig() {
   if (!Array.isArray(cfg.allowedLanCidr) || cfg.allowedLanCidr.length === 0) {
     fail('config.allowedLanCidr must be a non-empty array of CIDR strings');
   }
+  const hostKeyPolicy = cfg.hostKeyPolicy || 'tofu';
+  if (!['tofu', 'strict', 'off'].includes(hostKeyPolicy)) {
+    fail('config.hostKeyPolicy must be tofu, strict, or off');
+  }
+  cfg.hostKeyPolicy = hostKeyPolicy;
+  const maxConnectAttempts = cfg.maxConnectAttempts || 5;
+  if (!Number.isInteger(maxConnectAttempts) || maxConnectAttempts < 1) {
+    fail('config.maxConnectAttempts must be a positive integer');
+  }
+  cfg.maxConnectAttempts = maxConnectAttempts;
   return cfg;
 }
 
@@ -70,6 +81,57 @@ function cidrToRange(cidr) {
 
 const allowedRanges = config.allowedLanCidr.map(cidrToRange).filter(Boolean);
 
+function logEvent(kind, details) {
+  const ts = new Date().toISOString();
+  console.log(`[${ts}] ${kind}${details ? ' ' + details : ''}`);
+}
+
+function loadKnownHosts() {
+  if (!fs.existsSync(KNOWN_HOSTS_PATH)) return {};
+  try {
+    return JSON.parse(fs.readFileSync(KNOWN_HOSTS_PATH, 'utf8')) || {};
+  } catch (err) {
+    console.error(`known_hosts parse failed: ${err.message} — starting fresh`);
+    return {};
+  }
+}
+
+function saveKnownHosts(map) {
+  try {
+    fs.writeFileSync(KNOWN_HOSTS_PATH, JSON.stringify(map, null, 2), { mode: 0o600 });
+  } catch (err) {
+    console.error(`known_hosts save failed: ${err.message}`);
+  }
+}
+
+function buildHostVerifier(host, port) {
+  if (config.hostKeyPolicy === 'off') return () => true;
+  const key = `${host}:${port}`;
+  return (hashedKey) => {
+    const map = loadKnownHosts();
+    const entry = map[key];
+    if (entry) {
+      if (entry.fingerprint === hashedKey) {
+        entry.lastSeen = new Date().toISOString();
+        map[key] = entry;
+        saveKnownHosts(map);
+        return true;
+      }
+      logEvent('tofu.mismatch', `${key} known=${entry.fingerprint.slice(0, 16)}... got=${hashedKey.slice(0, 16)}...`);
+      return false;
+    }
+    if (config.hostKeyPolicy === 'strict') {
+      logEvent('tofu.rejected', `${key} unknown fingerprint (strict)`);
+      return false;
+    }
+    const now = new Date().toISOString();
+    map[key] = { fingerprint: hashedKey, firstSeen: now, lastSeen: now };
+    saveKnownHosts(map);
+    logEvent('tofu.first_seen', `${key} ${hashedKey.slice(0, 16)}...`);
+    return true;
+  };
+}
+
 function isAllowedHost(host) {
   if (!host) return false;
   if (host === 'localhost' || host === '127.0.0.1') return true;
@@ -87,6 +149,7 @@ function handleConnection(ws) {
   let ssh = null;
   let stream = null;
   const pending = [];
+  let failedAttempts = 0;
 
   const closeSsh = () => {
     if (stream) {
@@ -122,9 +185,15 @@ function handleConnection(ws) {
     } else {
       cfg.password = msg.password || '';
     }
+    cfg.hostHash = 'sha256';
+    cfg.hostVerifier = buildHostVerifier(cfg.host, cfg.port);
 
     ssh = new Client();
+    let attemptSucceeded = false;
     ssh.on('ready', () => {
+      attemptSucceeded = true;
+      failedAttempts = 0;
+      logEvent('ssh.connected', `${cfg.host}:${cfg.port} as ${cfg.username}`);
       sendJson(ws, { type: 'status', message: 'connected' });
       ssh.shell({ term: DEFAULT_TERM, cols: DEFAULT_COLS, rows: DEFAULT_ROWS }, (err, s) => {
         if (err) {
@@ -141,7 +210,18 @@ function handleConnection(ws) {
         });
       });
     });
-    ssh.on('error', (err) => sendJson(ws, { type: 'error', message: err.message }));
+    ssh.on('error', (err) => {
+      if (!attemptSucceeded) {
+        failedAttempts++;
+        logEvent('ssh.failed', `${cfg.host}:${cfg.port} ${err.message} (${failedAttempts}/${config.maxConnectAttempts})`);
+        if (failedAttempts >= config.maxConnectAttempts) {
+          sendJson(ws, { type: 'error', message: 'too many failed attempts, reconnect to retry' });
+          ws.close(1011, 'too many failed attempts');
+          return;
+        }
+      }
+      sendJson(ws, { type: 'error', message: err.message });
+    });
     ssh.on('close', () => {
       sendJson(ws, { type: 'status', message: 'disconnected' });
       closeSsh();

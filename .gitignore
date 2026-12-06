@@ -8,3 +8,5 @@ docker/certs/
 agent/config.json
 agent/known_hosts.json
 agent/node_modules/
+agent/backups/
+agent/dist/

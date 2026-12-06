@@ -79,10 +79,86 @@ Checks: (1) WebSocket on 127.0.0.1:9000 accepts `hello` and replies `ready`; (2)
 | `status` | agent → browser | `{ message, agentVersion? }` |
 | `error` | agent → browser | `{ message }` |
 
-## Phase 1 limitations (resolved later)
+## Hardening (Phase 3)
 
-- Only IPv4 addresses in `allowedLanCidr` — hostnames are rejected
-- No SSH host-key verification (TOFU arrives in Phase 3)
-- No auto-start on boot (Phase 3)
-- No `.exe` packaging (Phase 3)
-- Frontend integration and sidebar status indicator are Phase 2
+### SSH host-key verification (TOFU)
+
+By default the agent uses Trust On First Use (TOFU):
+
+- First connect to a host stores its `sha256` fingerprint in `known_hosts.json`.
+- Subsequent connects must match. Mismatch → connection refused (possible MITM).
+- `"hostKeyPolicy": "strict"` rejects any unknown host outright.
+- `"hostKeyPolicy": "off"` disables verification (dev only — never on a real LAN).
+
+Every first-seen or mismatch event is logged with a timestamp. The file is written with mode `0600`.
+
+Inspect or clear known hosts:
+
+    node forget-host.js --list
+    node forget-host.js 192.168.1.50:22
+    node forget-host.js --all
+
+### Rate limits
+
+`maxConnectAttempts` (default `5`) caps failed SSH connect attempts per WebSocket. Once exceeded, the WS closes with code `1011` and the browser tab shows the error. The counter resets on a successful connection — a flaky network plus manual retries is fine; brute-force guessing is not.
+
+### Auto-start
+
+Windows (run as Administrator):
+
+    powershell -ExecutionPolicy Bypass -File install-windows.ps1
+
+Creates a Task Scheduler entry `WebtermAgent` that runs at logon. Remove:
+
+    Unregister-ScheduledTask -TaskName 'WebtermAgent' -Confirm:$false
+
+Linux (systemd user unit):
+
+    mkdir -p ~/.config/systemd/user
+    cp webterm-agent.service ~/.config/systemd/user/
+    systemctl --user daemon-reload
+    systemctl --user enable --now webterm-agent
+    systemctl --user status webterm-agent
+
+Edit `WorkingDirectory` and `ExecStart` inside the unit to match your install path first.
+
+macOS:
+
+    cp com.webterm.agent.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.webterm.agent.plist
+
+Edit the two paths inside the plist first.
+
+### Packaging (single-file binary)
+
+`pkg` bundles the agent into a standalone binary:
+
+    npm install --save-dev pkg
+    npm run build:win     # dist/webterm-agent-win-x64.exe
+    npm run build:linux   # dist/webterm-agent-linux-x64
+    npm run build:mac     # dist/webterm-agent-macos-x64
+
+The binary reads `config.json` and `known_hosts.json` from the directory it runs in. Ship those alongside the binary, or let the binary create `config.json` from `config.example.json` on first run and prompt the user to edit it.
+
+### Backup and reset
+
+    node backup.js                    # writes backups/agent-backup-<stamp>.json
+    node reset.js --known-hosts       # forget all stored host keys
+    node reset.js --rotate-token      # generate a new agentToken
+
+Restore: stop the agent, decode the backup JSON, copy `config.json` and `known_hosts.json` back into `agent/`, restart. If you rotated the token, update the browser token (sidebar 🔑).
+
+## Resolved since Phase 1
+
+- ✅ SSH host-key verification (TOFU / strict / off)
+- ✅ Per-connection rate limiting on failed SSH attempts
+- ✅ Auto-start on logon (Windows / Linux / macOS templates)
+- ✅ Single-file packaging (`.exe`, Linux, macOS binaries)
+- ✅ Backup and reset utilities
+- ✅ Frontend route selection with agent status indicator (Phase 2)
+
+## Remaining non-goals
+
+- IPv6 LAN hosts (only IPv4 CIDRs in `allowedLanCidr`)
+- Agent-side audit database (session events log to stdout only)
+- Self-update flow (binaries are immutable; user replaces them manually)

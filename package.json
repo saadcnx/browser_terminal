@@ -3,13 +3,23 @@
   "version": "1.0.0",
   "description": "Local bridge agent — exposes private LAN VMs to the web terminal via ws://127.0.0.1",
   "main": "agent.js",
+  "bin": "agent.js",
   "scripts": {
     "start": "node agent.js",
-    "probe": "node probe.js"
+    "probe": "node probe.js",
+    "forget": "node forget-host.js",
+    "backup": "node backup.js",
+    "reset": "node reset.js",
+    "build:win": "pkg . --targets node18-win-x64 --output dist/webterm-agent-win-x64.exe",
+    "build:linux": "pkg . --targets node18-linux-x64 --output dist/webterm-agent-linux-x64",
+    "build:mac": "pkg . --targets node18-macos-x64 --output dist/webterm-agent-macos-x64"
   },
   "dependencies": {
     "ssh2": "^1.15.0",
     "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "pkg": "^5.8.1"
   },
   "engines": {
     "node": ">=18"
