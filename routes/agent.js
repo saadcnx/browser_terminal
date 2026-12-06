@@ -15,9 +15,10 @@ router.get('/download', (req, res) => {
     res.status(500).send({ error: err.message });
   });
   archive.pipe(res);
-  archive.glob('**/*', {
-    cwd: agentDir,
-    ignore: ['node_modules/**', 'backups/**', 'dist/**', 'known_hosts.json', 'config.json', '.gitignore']
+  archive.directory(agentDir, false, (entry) => {
+    if (entry.name.includes('node_modules') || entry.name.includes('.git')) return false;
+    if (entry.name === 'config.json' || entry.name === 'known_hosts.json') return false;
+    return entry;
   });
   archive.append(JSON.stringify({
     port: 9000,
