@@ -39,6 +39,12 @@
           }
         });
       }
+      const downloadBtn = document.getElementById('downloadAgentBtn');
+      if (downloadBtn) {
+        downloadBtn.addEventListener('click', () => {
+          window.location.href = '/api/agent/download';
+        });
+      }
       window.TermAgent.start();
     }
 

@@ -11,6 +11,7 @@ const { userFromRequest, requireAuth } = require('./middleware/auth');
 const authRouter = require('./routes/auth');
 const hostsRouter = require('./routes/hosts');
 const healthRouter = require('./routes/health');
+const agentRouter = require('./routes/agent');
 const ws = require('./routes/ws');
 
 if (!process.env.JWT_SECRET) {
@@ -52,6 +53,7 @@ app.get('/api/health/live', (req, res) => {
 });
 
 app.use('/api/hosts', requireAuth, hostsRouter);
+app.use('/api/agent', requireAuth, agentRouter);
 app.use('/api/health', requireAuth, healthRouter);
 
 app.get('/', (req, res, next) => {

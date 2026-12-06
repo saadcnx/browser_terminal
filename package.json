@@ -17,7 +17,8 @@
     "jsonwebtoken": "^9.0.2",
     "cookie-parser": "^1.4.6",
     "express-rate-limit": "^7.4.0",
-    "speakeasy": "^2.0.0"
+    "speakeasy": "^2.0.0",
+    "archiver": "^7.0.1"
   },
   "engines": {
     "node": ">=18"
