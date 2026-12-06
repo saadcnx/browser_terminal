@@ -8,26 +8,75 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <div id="topbar">
-    <input id="host" class="med" placeholder="Host / IPv4" autocomplete="off">
-    <input id="port" class="sm" placeholder="Port" value="22" autocomplete="off">
-    <input id="user" class="med" placeholder="Username" value="root" autocomplete="off">
-    <select id="authMode">
-      <option value="password">Password</option>
-      <option value="key">Private Key</option>
-    </select>
-    <input id="pass" class="med" type="password" placeholder="Password / Passphrase">
-    <button id="connectBtn">Connect</button>
-    <button id="disconnectBtn" disabled>Disconnect</button>
-    <span id="status">idle</span>
+  <div id="layout">
+    <aside id="sidebar">
+      <div class="sidebar-header">
+        <span class="brand">Web Terminal</span>
+        <span id="globalStatus">idle</span>
+      </div>
+      <div class="sidebar-section">
+        <button id="addHostBtn" class="primary">+ Add host</button>
+      </div>
+      <div id="hostList" class="host-list"></div>
+      <div class="sidebar-section">
+        <details>
+          <summary>Quick connect</summary>
+          <form id="adhocForm" class="adhoc">
+            <label>Host<input id="aHost" placeholder="192.168.1.50" autocomplete="off"></label>
+            <label>Port<input id="aPort" type="number" value="22" min="1" max="65535"></label>
+            <label>User<input id="aUser" value="root" autocomplete="off"></label>
+            <label>Password<input id="aPass" type="password"></label>
+            <button type="submit" class="primary">Connect</button>
+          </form>
+        </details>
+      </div>
+      <div class="sidebar-footer">
+        <button id="fontDown" title="Font smaller">A-</button>
+        <button id="fontUp" title="Font bigger">A+</button>
+        <button id="fontReset" title="Reset font">↺</button>
+        <button id="setTokenBtn" title="Change auth token">🔑</button>
+      </div>
+    </aside>
+    <main id="main">
+      <div id="tabBar"></div>
+      <div id="termArea"></div>
+    </main>
   </div>
-  <div id="keyWrap" class="hidden">
-    <textarea id="privateKey" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;...&#10;-----END OPENSSH PRIVATE KEY-----"></textarea>
+
+  <div id="editor" class="hidden">
+    <div class="modal">
+      <h2 id="hostFormTitle">New host</h2>
+      <form id="hostForm">
+        <label>Name<input id="fName" required></label>
+        <label>Host<input id="fHost" required placeholder="IPv4 or hostname"></label>
+        <label>Port<input id="fPort" type="number" value="22" min="1" max="65535" required></label>
+        <label>Username<input id="fUser" required value="root"></label>
+        <label>Auth
+          <select id="fAuth">
+            <option value="password">Password</option>
+            <option value="key">Private Key</option>
+          </select>
+        </label>
+        <label><span id="secretLabel">Password</span>
+          <textarea id="fSecret" rows="3" autocomplete="off"></textarea>
+        </label>
+        <label id="passphraseWrap" class="hidden">Key passphrase
+          <input id="fPassphrase" type="password" autocomplete="off">
+        </label>
+        <div class="form-actions">
+          <button type="button" id="cancelHostBtn">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </div>
   </div>
-  <div id="term"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
+  <script src="/storage.js"></script>
+  <script src="/api.js"></script>
+  <script src="/hosts.js"></script>
+  <script src="/tabs.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
