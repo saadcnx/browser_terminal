@@ -1,0 +1,15 @@
+{
+  "sid": "s_mxcg7ur8_4ua3",
+  "startedAt": 1796598261621,
+  "client": {
+    "os": "Windows",
+    "browser": "Chrome",
+    "locale": "en-US",
+    "tz": "Asia/Karachi"
+  },
+  "fp": "bec05c5f976e3017",
+  "tier": "pro",
+  "auth": "oauth",
+  "appVer": "1.0.78",
+  "aegisVer": "5.4.9"
+}
