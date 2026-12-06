@@ -111,6 +111,7 @@
     const mode = el('fAuth').value;
     el('secretLabel').textContent = mode === 'key' ? 'Private key (PEM)' : 'Password';
     el('passphraseWrap').classList.toggle('hidden', mode !== 'key');
+    el('keyFileWrap').classList.toggle('hidden', mode !== 'key');
   }
 
   function openEditor(host) {
@@ -134,6 +135,7 @@
     el('editor').classList.add('hidden');
     el('hostForm').reset();
     el('hostForm').dataset.id = '';
+    el('fKeyFile').value = '';
   }
 
   async function submitEditor(ev) {
@@ -173,6 +175,15 @@
     el('hostForm').addEventListener('submit', submitEditor);
     el('fAuth').addEventListener('change', syncAuthFields);
     el('cancelHostBtn').addEventListener('click', closeEditor);
+    el('fKeyFile').addEventListener('change', (ev) => {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        el('fSecret').value = e.target.result;
+      };
+      reader.readAsText(file);
+    });
     refresh();
     return { refresh };
   }
