@@ -1,0 +1,119 @@
+{
+  "v": 2,
+  "id": "zc_mxcfewj4_ctoe",
+  "sid": "s_mxcfa97p_xl2o",
+  "repo": "saadcnx/browser_terminal",
+  "ts": 1796596910847,
+  "sha": "00514ac51e5356111a2ac507fcdb591d22a3bc99",
+  "branch": "main",
+  "delivery": "direct",
+  "msgSubj": "feat(sync): Synchronized 11 file(s) across 1 prompt turn(s)",
+  "msgHash": "a6f6ea4077fcad21",
+  "files": [
+    [
+      "agent/agent.js",
+      "m",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/config.example.json",
+      "m",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "package.json",
+      "m",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/forget-host.js",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/backup.js",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/reset.js",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/install-windows.ps1",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/webterm-agent.service",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/com.webterm.agent.plist",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "README.md",
+      "m",
+      "ai",
+      1,
+      0
+    ],
+    [
+      ".gitignore",
+      "m",
+      "ai",
+      1,
+      0
+    ]
+  ],
+  "sum": {
+    "files": 11,
+    "add": 6,
+    "mod": 5,
+    "del": 0,
+    "src": {
+      "ai": 11
+    }
+  },
+  "warn": {
+    "quarantine": 0,
+    "halluc": 0,
+    "secret": 0,
+    "runtime": 0,
+    "override": false
+  },
+  "safety": {
+    "canary": "8/8",
+    "vault": "persistent"
+  },
+  "base": {
+    "gen": 2,
+    "anc": "T",
+    "race": 0
+  },
+  "verify": 1,
+  "ms": 8360,
+  "hash": "bbe5c2060ac97f2c"
+}
