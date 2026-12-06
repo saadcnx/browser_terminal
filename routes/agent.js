@@ -21,12 +21,17 @@ router.get('/download', (req, res) => {
   });
   archive.pipe(res);
 
+  const filesToInclude = [
+    'agent.js', 'package.json', 'config.example.json',
+    'start.bat', 'start.sh', 'probe.js', 'forget-host.js',
+    'backup.js', 'reset.js', 'install-windows.ps1',
+    'webterm-agent.service', 'com.webterm.agent.plist', 'README.md'
+  ];
+
   try {
-    const files = fs.readdirSync(agentDir);
-    for (const file of files) {
+    for (const file of filesToInclude) {
       const fullPath = path.join(agentDir, file);
-      const stat = fs.statSync(fullPath);
-      if (stat.isFile() && file !== 'config.json' && file !== 'known_hosts.json' && !file.endsWith('.log')) {
+      if (fs.existsSync(fullPath)) {
         archive.file(fullPath, { name: file });
       }
     }
