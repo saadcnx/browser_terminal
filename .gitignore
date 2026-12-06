@@ -5,3 +5,6 @@ data/
 .env.docker
 .DS_Store
 docker/certs/
+agent/config.json
+agent/known_hosts.json
+agent/node_modules/

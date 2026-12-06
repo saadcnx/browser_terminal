@@ -1,175 +1,88 @@
-# Web Terminal — Phase 3 (production)
+# webterm-agent — Phase 1
 
-Hardened browser SSH terminal: JWT cookie auth, per-user accounts, optional TOTP, SSH host-key verification, audit log, rate limiting, HTTPS/WSS via nginx, systemd, backups.
+Local bridge agent. Runs on your PC, exposes private LAN VMs (192.168.x.x / 10.x.x.x / 172.16-31.x.x) to the browser terminal via `ws://127.0.0.1:9000`.
 
-Phase 1 = single-host terminal, Phase 2 = saved hosts + tabs, Phase 3 = this. All three compose; nothing from Phase 2 was removed.
+The browser page is served from AWS over HTTPS, but `ws://127.0.0.1` is exempt from mixed-content blocking in all modern browsers. Data flows: browser → 127.0.0.1 → agent → SSH → VM. AWS never sees SSH traffic.
 
 ## Requirements
 
-- Node.js 18+
-- nginx + certbot (for HTTPS)
-- A user account on the target machines
-- Bridged VM or public IP target
+- Node.js 18+ on the PC that runs VirtualBox
+- SSH server running in the target VM (`sudo systemctl status ssh`)
+- VM on **Bridged Adapter** in VirtualBox (so it has a 192.168.x.x address)
 
-## Install
+## Setup
 
+    cd agent
     npm install
 
-## Environment
+Generate a token:
 
-Copy `deploy/env.example` to `/etc/web-terminal/env` and fill in:
+    node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
 
-| Variable | Required | Purpose |
+Copy `config.example.json` to `config.json`, paste the token into `agentToken`, and adjust `allowedLanCidr` if your LAN is not 192.168.x.x. Keep the token private — anyone with it plus access to your PC's localhost can SSH through this agent.
+
+## Run
+
+Windows:
+
+    start.bat
+
+Linux / macOS:
+
+    chmod +x start.sh
+    ./start.sh
+
+Expected output:
+
+    webterm agent listening on ws://127.0.0.1:9000
+    allowed LAN CIDRs: 192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12
+    agent version: 1.0.0
+
+## Probe (sanity checks)
+
+    node probe.js 192.168.1.50:22
+
+Checks: (1) WebSocket on 127.0.0.1:9000 accepts `hello` and replies `ready`; (2) TCP port 22 on the VM is reachable from this PC.
+
+## Phase 1 test — manual connect from DevTools
+
+1. Open `https://3.27.233.182/` in your browser, log in.
+2. Open DevTools (F12) → Console.
+3. Paste:
+
+       const token = '<config.agentToken>';
+       const ws = new WebSocket('ws://127.0.0.1:9000');
+       ws.addEventListener('open', () => {
+         ws.send(JSON.stringify({ type: 'hello', token }));
+         ws.send(JSON.stringify({ type: 'connect', host: '192.168.1.50', port: 22, username: 'user', password: 'pass' }));
+       });
+       ws.addEventListener('message', (ev) => console.log(JSON.parse(ev.data)));
+
+4. Expect `{ type: 'status', message: 'ready' }` then `{ type: 'status', message: 'connected' }` and `{ type: 'data', data: '...' }` with the SSH banner. Type `ls` and press Enter — you will see `{ type: 'input', ... }` echo not needed since you're sending manually:
+
+       ws.send(JSON.stringify({ type: 'input', data: 'ls\n' }));
+
+5. Close DevTools → agent logs "connection closed", SSH session ends.
+
+## Message protocol
+
+| Type | Direction | Payload |
 |---|---|---|
-| `JWT_SECRET` | yes | HS256 signing key for session cookies (64 hex / 32 bytes) |
-| `MASTER_KEY` | yes | AES-256-GCM key for saved host secrets |
-| `ADMIN_USER`, `ADMIN_PASSWORD` | first run only | Bootstraps the first user when `users` table is empty |
-| `SSH_HOST_KEY_POLICY` | no | `tofu` (default), `strict`, or `off` |
-| `NODE_ENV` | no | `production` sets `Secure` cookie flag |
-| `PORT`, `BIND_HOST` | no | Default `3000`, `127.0.0.1` (do NOT bind `0.0.0.0`) |
+| `hello` | browser → agent | `{ token }` — must be first message |
+| `connect` | browser → agent | `{ host, port, username, password?, privateKey?, passphrase? }` |
+| `input` | browser → agent | `{ data }` |
+| `resize` | browser → agent | `{ cols, rows }` |
+| `disconnect` | browser → agent | — |
+| `ping` | browser → agent | — |
+| `pong` | agent → browser | — |
+| `data` | agent → browser | `{ data }` |
+| `status` | agent → browser | `{ message, agentVersion? }` |
+| `error` | agent → browser | `{ message }` |
 
-Generate secrets:
+## Phase 1 limitations (resolved later)
 
-    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-
-## Run (dev)
-
-    JWT_SECRET=... MASTER_KEY=... ADMIN_USER=admin ADMIN_PASSWORD=changeme npm start
-
-Open http://127.0.0.1:3000 — you will be redirected to `/login.html`.
-
-## Auth flow
-
-- `POST /api/auth/login` — bcrypt check, optional TOTP, sets `wt_token` (httpOnly, SameSite=Strict, Secure in prod, 8h)
-- `GET /api/auth/me` — returns current user
-- `POST /api/auth/logout` — clears cookie
-- Rate limit: 5 login attempts per IP per minute (express-rate-limit)
-- Every attempt is written to `auth_log`
-
-### TOTP enrollment
-
-    node -e "console.log(require('speakeasy').generateSecret().base32)"
-
-    sqlite3 /opt/web-terminal/data/hosts.db \
-      "UPDATE users SET totp_secret = '<base32-secret>' WHERE username = 'admin';"
-
-Next login prompts for a 6-digit code (±1 window tolerance).
-
-## SSH host-key verification
-
-`ssh2` `hostVerifier` is wired with `hostHash: 'sha256'` against the `known_hosts` table.
-
-- `tofu` (default) — first time a host is seen, its fingerprint is stored; later mismatches reject the connection
-- `strict` — unknown hosts are rejected; pre-seed the table yourself
-- `off` — no verification (insecure, dev only)
-
-Manage stored keys:
-
-    sqlite3 data/hosts.db "SELECT host, port, fingerprint, last_seen FROM known_hosts;"
-    sqlite3 data/hosts.db "DELETE FROM known_hosts WHERE host='192.168.1.50';"
-
-## Audit log
-
-- `sessions_audit` — one row per SSH session (user, host_id, host_name, ip, started_at, ended_at, status)
-- `auth_log` — one row per login attempt
-
-Recent activity:
-
-    sqlite3 data/hosts.db "
-      SELECT username, host_name, ip, started_at, ended_at, status
-      FROM sessions_audit ORDER BY id DESC LIMIT 20;"
-
-    sqlite3 data/hosts.db "
-      SELECT username, ip, success, reason, ts
-      FROM auth_log ORDER BY id DESC LIMIT 20;"
-
-## API surface
-
-Public:
-- `GET /api/health/live` → `{status, uptime_s}` (for uptime monitors)
-- `POST /api/auth/login`
-
-Requires valid JWT cookie:
-- `GET /api/auth/me`, `POST /api/auth/logout`
-- `GET /api/hosts`, `POST /api/hosts`, `PUT /api/hosts/:id`, `DELETE /api/hosts/:id`
-- `GET /api/health`, `GET /api/health/ping?host=&port=`
-- `WS /ws`
-
-## Deployment (Ubuntu / Debian)
-
-1. **Service user and directory**
-
-       sudo useradd --system --home /opt/web-terminal --shell /usr/sbin/nologin webterm
-       sudo mkdir -p /opt/web-terminal /etc/web-terminal
-       sudo rsync -a --exclude node_modules --exclude data ./ /opt/web-terminal/
-       cd /opt/web-terminal && sudo -u webterm npm install --omit=dev
-       sudo chown -R webterm:webterm /opt/web-terminal /etc/web-terminal
-
-2. **Env file** — copy `deploy/env.example` to `/etc/web-terminal/env`, fill in, `sudo chmod 600 /etc/web-terminal/env`
-
-3. **systemd** — `sudo cp deploy/web-terminal.service /etc/systemd/system/` then:
-
-       sudo systemctl daemon-reload
-       sudo systemctl enable --now web-terminal
-       sudo journalctl -u web-terminal -f
-
-4. **nginx + TLS**
-
-       sudo apt install nginx certbot python3-certbot-nginx
-       sudo cp deploy/nginx.conf /etc/nginx/sites-available/web-terminal
-       sudo ln -s /etc/nginx/sites-available/web-terminal /etc/nginx/sites-enabled/
-       sudo certbot --nginx -d terminal.example.com
-
-5. **Firewall** — only 80/443 exposed:
-
-       sudo ufw allow 22/tcp
-       sudo ufw allow 80/tcp
-       sudo ufw allow 443/tcp
-       sudo ufw enable
-
-6. **fail2ban** — `/etc/fail2ban/jail.d/webterm.local`:
-
-       [webterm]
-       enabled  = true
-       port     = http,https
-       filter   = webterm
-       logpath  = /var/log/nginx/access.log
-       maxretry = 10
-       findtime = 300
-       bantime  = 3600
-
-   `/etc/fail2ban/filter.d/webterm.conf`:
-
-       [Definition]
-       failregex = ^<HOST> .* "POST /api/auth/login HTTP/[0-9.]+" 401
-
-7. **Backups** — daily via cron:
-
-       sudo cp deploy/backup.sh /usr/local/bin/webterm-backup.sh
-       sudo chmod 755 /usr/local/bin/webterm-backup.sh
-       echo '15 3 * * * root /usr/local/bin/webterm-backup.sh' | sudo tee /etc/cron.d/webterm-backup
-
-   `MASTER_KEY` is required to decrypt stored secrets — back it up separately (e.g. password manager). Without it, saved host credentials are unrecoverable.
-
-## Security checklist
-
-- [ ] `BIND_HOST=127.0.0.1` — app only reachable via nginx
-- [ ] `JWT_SECRET` and `MASTER_KEY` are 32 random bytes, backed up offline
-- [ ] `NODE_ENV=production` — cookies are `Secure`
-- [ ] HTTPS enforced (nginx redirect + HSTS header in `deploy/nginx.conf`)
-- [ ] `SSH_HOST_KEY_POLICY` is `tofu` or `strict` — never `off` on the internet
-- [ ] `auth_log` reviewed for repeated `invalid_credentials` / `invalid_totp`
-- [ ] `data/hosts.db` backups tested by restoring on a scratch host
-- [ ] `ufw` restricts inbound to 22/80/443 only
-
-## Backwards-compatibility with Phase 2
-
-- The old `AUTH_TOKEN` / `?token=` WebSocket query param is gone; WS auth is now cookie-based.
-- The old "set token" button is replaced with a logout button.
-- Existing saved hosts, `MASTER_KEY`, and the font-size preference all still work.
-
-## What's next (out of Phase 3 scope)
-
-- Multi-user roles / per-host ACLs
-- Session recording (asciinema-style) or command audit
-- WebAuthn in place of TOTP
+- Only IPv4 addresses in `allowedLanCidr` — hostnames are rejected
+- No SSH host-key verification (TOFU arrives in Phase 3)
+- No auto-start on boot (Phase 3)
+- No `.exe` packaging (Phase 3)
+- Frontend integration and sidebar status indicator are Phase 2

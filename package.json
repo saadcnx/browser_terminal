@@ -1,21 +1,15 @@
 {
-  "name": "web-terminal",
+  "name": "webterm-agent",
   "version": "1.0.0",
-  "description": "Phase 2 - browser SSH terminal with saved hosts",
-  "main": "server.js",
+  "description": "Local bridge agent — exposes private LAN VMs to the web terminal via ws://127.0.0.1",
+  "main": "agent.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node agent.js",
+    "probe": "node probe.js"
   },
   "dependencies": {
-    "express": "^4.19.2",
-    "ws": "^8.18.0",
     "ssh2": "^1.15.0",
-    "better-sqlite3": "^11.3.0",
-    "bcryptjs": "^2.4.3",
-    "jsonwebtoken": "^9.0.2",
-    "cookie-parser": "^1.4.6",
-    "express-rate-limit": "^7.4.0",
-    "speakeasy": "^2.0.0"
+    "ws": "^8.18.0"
   },
   "engines": {
     "node": ">=18"
