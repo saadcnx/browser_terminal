@@ -2,4 +2,6 @@ node_modules/
 data/
 *.log
 .env
+.env.docker
 .DS_Store
+docker/certs/
