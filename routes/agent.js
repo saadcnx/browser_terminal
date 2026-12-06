@@ -3,11 +3,16 @@
 const express = require('express');
 const archiver = require('archiver');
 const path = require('path');
+const fs = require('fs');
 
 const router = express.Router();
 
 router.get('/download', (req, res) => {
   const agentDir = path.join(__dirname, '..', 'agent');
+  if (!fs.existsSync(agentDir)) {
+    return res.status(500).json({ error: 'Agent folder not found in container. Rebuild docker with: docker compose up -d --build' });
+  }
+
   res.attachment('webterm-agent.zip');
   const archive = archiver('zip', { zlib: { level: 9 } });
   archive.on('error', (err) => {
@@ -15,11 +20,20 @@ router.get('/download', (req, res) => {
     res.status(500).send({ error: err.message });
   });
   archive.pipe(res);
-  archive.directory(agentDir, false, (entry) => {
-    if (entry.name.includes('node_modules') || entry.name.includes('.git')) return false;
-    if (entry.name === 'config.json' || entry.name === 'known_hosts.json') return false;
-    return entry;
-  });
+
+  try {
+    const files = fs.readdirSync(agentDir);
+    for (const file of files) {
+      const fullPath = path.join(agentDir, file);
+      const stat = fs.statSync(fullPath);
+      if (stat.isFile() && file !== 'config.json' && file !== 'known_hosts.json' && !file.endsWith('.log')) {
+        archive.file(fullPath, { name: file });
+      }
+    }
+  } catch (err) {
+    console.error('Error reading agent dir:', err);
+  }
+
   archive.append(JSON.stringify({
     port: 9000,
     agentToken: "PASTE_YOUR_TOKEN_HERE",
@@ -27,6 +41,7 @@ router.get('/download', (req, res) => {
     hostKeyPolicy: "tofu",
     maxConnectAttempts: 5
   }, null, 2), { name: 'config.json' });
+
   archive.finalize();
 });
 
