@@ -1,0 +1,98 @@
+{
+  "v": 2,
+  "id": "zc_mxcfa97s_h950",
+  "sid": "s_mxcfa97p_xl2o",
+  "repo": "saadcnx/browser_terminal",
+  "ts": 1796596693768,
+  "sha": "4c97d64eccec4a17316f95a3c1b6559943e42453",
+  "branch": "main",
+  "delivery": "direct",
+  "msgSubj": "feat(sync): Synchronized 8 file(s) across 1 prompt turn(s)",
+  "msgHash": "88abc0681a3e33ae",
+  "files": [
+    [
+      "package.json",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/config.example.json",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/agent.js",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/probe.js",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/start.bat",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "agent/start.sh",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      "README.md",
+      "a",
+      "ai",
+      1,
+      0
+    ],
+    [
+      ".gitignore",
+      "m",
+      "ai",
+      1,
+      0
+    ]
+  ],
+  "sum": {
+    "files": 8,
+    "add": 7,
+    "mod": 1,
+    "del": 0,
+    "src": {
+      "ai": 8
+    }
+  },
+  "warn": {
+    "quarantine": 0,
+    "halluc": 0,
+    "secret": 0,
+    "runtime": 0,
+    "override": false
+  },
+  "safety": {
+    "canary": "8/8",
+    "vault": "persistent"
+  },
+  "base": {
+    "gen": 0,
+    "anc": "T",
+    "race": 0
+  },
+  "verify": 1,
+  "ms": 7245,
+  "hash": "1ae03824aeeb5b71"
+}
