@@ -18,9 +18,38 @@
     const userEl = document.getElementById('currentUser');
     if (userEl) userEl.textContent = me.username;
 
+    const agentBar = document.getElementById('agentBar');
+    const agentLabel = document.getElementById('agentLabel');
+    if (agentBar && agentLabel) {
+      window.TermAgent.onStatus((s) => {
+        if (!s.checked) return;
+        agentBar.classList.toggle('online', s.online);
+        agentBar.classList.toggle('offline', !s.online);
+        agentLabel.textContent = s.online
+          ? 'Agent online' + (s.version ? ' v' + s.version : '')
+          : 'Agent offline';
+      });
+      const tokenBtn = document.getElementById('agentTokenBtn');
+      if (tokenBtn) {
+        tokenBtn.addEventListener('click', () => {
+          const next = prompt('Local agent token (config.json agentToken):', window.TermAgent.getToken());
+          if (next !== null) {
+            window.TermAgent.setToken(next.trim());
+            window.TermAgent.ping();
+          }
+        });
+      }
+      window.TermAgent.start();
+    }
+
     window.TermHosts.init({
       onConnect: (host) => {
-        window.TermTabs.open({ hostId: host.id, name: host.name }, host.name);
+        window.TermTabs.open({
+          hostId: host.id,
+          name: host.name,
+          host: host.host,
+          port: host.port,
+        }, host.name);
       },
     });
 

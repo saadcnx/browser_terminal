@@ -1,7 +1,7 @@
 'use strict';
 
 const express = require('express');
-const { listHosts, getHost, createHost, updateHost, deleteHost } = require('../db');
+const { listHosts, getHost, createHost, updateHost, deleteHost, resolveCredentials } = require('../db');
 const { encrypt } = require('../crypto');
 
 const router = express.Router();
@@ -51,6 +51,12 @@ router.get('/:id', (req, res) => {
   const row = getHost(Number(req.params.id));
   if (!row) return res.status(404).json({ error: 'not found' });
   res.json(toPublic(row));
+});
+
+router.post('/:id/creds', (req, res) => {
+  const creds = resolveCredentials(Number(req.params.id));
+  if (!creds) return res.status(404).json({ error: 'not found or no secret' });
+  res.json(creds);
 });
 
 router.post('/', (req, res) => {

@@ -58,14 +58,7 @@
     }
   }
 
-  function connect(t, params) {
-    const ws = new WebSocket(`${proto()}://${location.host}/ws`);
-    t.ws = ws;
-    t.term.clear();
-    setStatus(t.id, 'connecting...');
-    ws.addEventListener('open', () => {
-      ws.send(JSON.stringify({ type: 'connect', ...params }));
-    });
+  function wireWs(t, ws) {
     ws.addEventListener('message', (ev) => {
       let msg;
       try { msg = JSON.parse(ev.data); } catch (_) { return; }
@@ -86,6 +79,66 @@
       setStatus(t.id, 'closed');
     });
     ws.addEventListener('error', () => setStatus(t.id, 'ws error'));
+  }
+
+  async function connect(t, params) {
+    const ip = params.host;
+    const useLocal = ip && window.TermAgent.isPrivateIp(ip);
+
+    if (useLocal) {
+      if (!window.TermAgent.state.online) {
+        const ok = await window.TermAgent.ping();
+        if (!ok) {
+          t.term.clear();
+          setStatus(t.id, 'agent offline');
+          t.term.write('\r\n[Local agent offline — start agent on your PC]\r\n');
+          return;
+        }
+      }
+      let creds;
+      if (params.hostId) {
+        try {
+          creds = await window.TermApi.getCreds(params.hostId);
+        } catch (err) {
+          setStatus(t.id, 'error');
+          t.term.write(`\r\n[error] ${err.message}\r\n`);
+          return;
+        }
+      } else {
+        creds = {
+          host: params.host,
+          port: params.port || 22,
+          username: params.username,
+          password: params.password,
+          privateKey: params.privateKey,
+          passphrase: params.passphrase,
+        };
+      }
+      const token = window.TermAgent.ensureToken();
+      if (!token) {
+        setStatus(t.id, 'no agent token');
+        return;
+      }
+      const ws = new WebSocket(window.TermAgent.AGENT_URL);
+      t.ws = ws;
+      t.term.clear();
+      setStatus(t.id, 'connecting (local)...');
+      ws.addEventListener('open', () => {
+        ws.send(JSON.stringify({ type: 'hello', token }));
+        ws.send(JSON.stringify({ type: 'connect', ...creds }));
+      });
+      wireWs(t, ws);
+      return;
+    }
+
+    const ws = new WebSocket(`${proto()}://${location.host}/ws`);
+    t.ws = ws;
+    t.term.clear();
+    setStatus(t.id, 'connecting (cloud)...');
+    ws.addEventListener('open', () => {
+      ws.send(JSON.stringify({ type: 'connect', ...params }));
+    });
+    wireWs(t, ws);
   }
 
   function open(params, label) {

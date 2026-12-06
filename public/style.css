@@ -269,6 +269,57 @@ button.primary:hover { background: #1d4ed8; }
   margin-left: 8px;
 }
 
+.agent-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: #888888;
+  background: #0a0a0a;
+  border-bottom: 1px solid #1f1f1f;
+}
+
+.agent-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #555555;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+
+.agent-bar.online .agent-dot { background: #4ade80; }
+.agent-bar.offline .agent-dot { background: #ef4444; }
+.agent-bar.online #agentLabel { color: #4ade80; }
+.agent-bar.offline #agentLabel { color: #ef4444; }
+
+.agent-token-btn {
+  margin-left: auto;
+  background: transparent;
+  border: 0;
+  color: #b0b0b0;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+.agent-token-btn:hover { background: #222222; color: #ffffff; }
+
+.host-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  margin-left: 4px;
+}
+
+.host-badge.lan { background: #1a3a2a; color: #4ade80; }
+.host-badge.cloud { background: #2a2a3a; color: #93c5fd; }
+
 .login-body {
   display: flex;
   align-items: center;

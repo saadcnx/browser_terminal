@@ -37,6 +37,7 @@
 
     listHosts: () => request('GET', '/api/hosts'),
     getHost: (id) => request('GET', `/api/hosts/${id}`),
+    getCreds: (id) => request('POST', `/api/hosts/${id}/creds`),
     createHost: (data) => request('POST', '/api/hosts', data),
     updateHost: (id, data) => request('PUT', `/api/hosts/${id}`, data),
     deleteHost: (id) => request('DELETE', `/api/hosts/${id}`),

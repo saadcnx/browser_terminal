@@ -15,6 +15,11 @@
         <span id="currentUser" class="current-user"></span>
         <span id="globalStatus">idle</span>
       </div>
+      <div id="agentBar" class="agent-bar" title="Local agent status">
+        <span class="agent-dot"></span>
+        <span id="agentLabel">Agent checking...</span>
+        <button id="agentTokenBtn" class="agent-token-btn" type="button" title="Set agent token">🔑</button>
+      </div>
       <div class="sidebar-section">
         <button id="addHostBtn" class="primary">+ Add host</button>
       </div>
@@ -79,6 +84,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
   <script src="/storage.js"></script>
   <script src="/api.js"></script>
+  <script src="/agent.js"></script>
   <script src="/hosts.js"></script>
   <script src="/tabs.js"></script>
   <script src="/app.js"></script>

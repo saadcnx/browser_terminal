@@ -79,8 +79,14 @@
         }
       });
 
+      const badge = document.createElement('span');
+      const isLan = window.TermAgent.isPrivateIp(host.host);
+      badge.className = 'host-badge ' + (isLan ? 'lan' : 'cloud');
+      badge.textContent = isLan ? 'LAN' : 'WAN';
+      badge.title = isLan ? 'Private IP — routed via local agent' : 'Public IP — routed via cloud';
+
       actions.append(connectBtn, editBtn, delBtn);
-      row1.append(name, actions);
+      row1.append(name, badge, actions);
 
       const row2 = document.createElement('div');
       row2.className = 'host-row';
